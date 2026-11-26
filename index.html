@@ -1,0 +1,75 @@
+if (!model) {
+        model = await tmImage.load(
+            MODEL_URL + "model.json",
+            MODEL_URL + "metadata.json"
+        );
+    }
+
+    return model;
+}
+
+// AI SCANNER
+
+async function scanImage() {
+    const preview = document.getElementById("preview");
+    const status = document.getElementById("scanStatus");
+    const button = document.getElementById("scanBtn");
+
+    if (!preview.src || !preview.complete) {
+        alert("Pilih foto terlebih dahulu!");
+        return;
+    }
+
+    button.disabled = true;
+    status.innerText = "Sedang memproses gambar...";
+
+    try {
+        const ai = await loadAI();
+        const predictions = await ai.predict(preview);
+
+        predictions.sort((a, b) => b.probability - a.probability);
+
+        const best = predictions[0];
+        const label = best.className.toLowerCase().trim();
+        const confidence = Math.round(best.probability * 100);
+
+        if (best.probability < 0.70) {
+            displayResult("Belum dapat dikenali", {
+                category: "-",
+                description: "Model AI belum cukup yakin.",
+                management: "Coba foto lain dengan objek lebih jelas."
+            }, confidence);
+
+            status.innerText = "Identifikasi belum meyakinkan.";
+            return;
+        }
+
+        if (wasteData[label]) {
+            displayResult(label, wasteData[label], confidence);
+            status.innerText = "Identifikasi berhasil!";
+        } else {
+            displayResult(label, {
+                category: "Belum dipetakan",
+                description: "AI mengenali label gambar, tetapi belum ada dalam database.",
+                management: "Tambahkan label tersebut ke database EcoSort terlebih dahulu."
+            }, confidence);
+
+            status.innerText = "Objek dikenali, tetapi belum dipetakan.";
+        }
+
+    } catch (error) {
+        status.innerText = error.message.includes("belum dikonfigurasi")
+            ? "Model AI belum dipasang. Silakan gunakan fitur Search."
+            : "Gagal memuat model AI. Periksa koneksi dan URL model.";
+
+        console.error(error);
+
+    } finally {
+        button.disabled = false;
+    }
+}
+
+</script>
+
+</body>
+</html>
